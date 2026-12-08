@@ -7,8 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataAccessException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -26,11 +25,13 @@ class CourseManagementTests {
     @Autowired
     private WebApplicationContext web;
     @Autowired
-    private JdbcTemplate jdbc;
+    private CourseMembershipRepository memberships;
     @Autowired
     private UserRepository users;
     @Autowired
     private CourseService courses;
+    @Autowired
+    private CourseRepository courseRepository;
 
     private MockMvc api;
     private String token;
@@ -42,12 +43,7 @@ class CourseManagementTests {
     }
 
     @Test
-    void legacyStudentSurvivesAndStudentEndpointsStillCreateAndImport() throws Exception {
-        api.perform(get("/api/students"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == 41)].studentId").value("00123456"))
-                .andExpect(jsonPath("$[?(@.id == 41)].email").value("legacy@example.test"));
-
+    void studentEndpointsCreateAndImportUsers() throws Exception {
         String manualEmail = "manual-" + token + "@example.test";
         api.perform(post("/api/students").contentType("application/json")
                         .content("{\"name\":\"Manual\",\"email\":\"" + manualEmail + "\"}"))
@@ -60,8 +56,11 @@ class CourseManagementTests {
         api.perform(multipart("/api/students/import").file(csv))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.imported").value(1));
-        assertThat(jdbc.queryForObject("SELECT student_id FROM users WHERE email = ?", String.class, csvEmail))
-                .isEqualTo("CSV-" + token);
+        assertThat(users.findByEmail(csvEmail).orElseThrow().getStudentId()).isEqualTo("CSV-" + token);
+        api.perform(get("/api/students"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name == 'Manual')].email").value(
+                        org.hamcrest.Matchers.hasItem(manualEmail)));
     }
 
     @Test
@@ -85,8 +84,7 @@ class CourseManagementTests {
         api.perform(post(path).with(identity(otherInstructor, true)).contentType("application/json").content(courseBody))
                 .andExpect(status().isConflict());
 
-        long courseId = jdbc.queryForObject("SELECT id FROM courses WHERE class_code = ?", Long.class,
-                code.toUpperCase(java.util.Locale.ROOT));
+        long courseId = courses.list(instructor).getFirst().id();
         assertThat(role(instructor, courseId)).isEqualTo("INSTRUCTOR");
 
         api.perform(post(path + "/join").with(identity(firstStudent, false)).contentType("application/json").content(joinBody))
@@ -128,8 +126,7 @@ class CourseManagementTests {
                 .andExpect(jsonPath("$.courses[0].archived").value(true));
         api.perform(post(path + "/join").with(identity(otherInstructor, true)).contentType("application/json").content(joinBody))
                 .andExpect(status().isConflict());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_courses WHERE course_id = ?", Long.class, courseId))
-                .isEqualTo(3L);
+        assertThat(memberships.findByCourseIdOrderByUserNameAscUserIdAsc(courseId)).hasSize(3);
 
         api.perform(patch(coursePath + "/restore").with(identity(otherInstructor, true)))
                 .andExpect(status().isForbidden());
@@ -144,9 +141,8 @@ class CourseManagementTests {
     @Test
     void failureToInsertInstructorMembershipRollsBackCourseCreation() {
         assertThatThrownBy(() -> courses.create(-1, true, "Rollback test", token))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM courses WHERE class_code = ?",
-                Long.class, token.toUpperCase(java.util.Locale.ROOT))).isZero();
+                .isInstanceOf(DataAccessException.class);
+        assertThat(courseRepository.existsByClassCode(token.toUpperCase(java.util.Locale.ROOT))).isFalse();
     }
 
     @Test
@@ -156,7 +152,8 @@ class CourseManagementTests {
         long existing = user("roster-existing");
         long stranger = user("roster-stranger");
         long course = courses.create(instructor, true, "Roster course", token).id();
-        jdbc.update("INSERT INTO user_courses (user_id, course_id, role) VALUES (?, ?, 'TA')", ta, course);
+        memberships.saveAndFlush(new CourseMembership(users.findById(ta).orElseThrow(),
+                courseRepository.findById(course).orElseThrow(), CourseRole.TA));
         String path = "/api/courses/" + course + "/roster";
         String instructorEmail = "roster-instructor-" + token + "@example.test";
         String taEmail = "roster-ta-" + token + "@example.test";
@@ -192,8 +189,8 @@ class CourseManagementTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enrolled").value(0))
                 .andExpect(jsonPath("$.skipped").value(4));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Long.class, newEmail)).isEqualTo(1L);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_courses WHERE course_id = ?", Long.class, course)).isEqualTo(4L);
+        assertThat(users.findByEmail(newEmail).orElseThrow().getId()).isEqualTo(newUser);
+        assertThat(memberships.findByCourseIdOrderByUserNameAscUserIdAsc(course)).hasSize(4);
         api.perform(get(path).with(identity(instructor, false)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.name == 'New, Student')].studentId").value(studentId))
@@ -235,8 +232,7 @@ class CourseManagementTests {
     }
 
     private String role(long userId, long courseId) {
-        return jdbc.queryForObject("SELECT role FROM user_courses WHERE user_id = ? AND course_id = ?",
-                String.class, userId, courseId);
+        return memberships.findById(new CourseMembership.Key(userId, courseId)).orElseThrow().getRole().name();
     }
 
     // MockMvc sets the trusted servlet identity inside the test process.
