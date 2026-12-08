@@ -8,9 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "students")
-public class Student {
-
+@Table(name = "users")
+public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -21,13 +20,13 @@ public class Student {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "student_id", nullable = true, unique = true)
+    @Column(name = "student_id", unique = true)
     private String studentId;
 
-    protected Student() {
+    protected User() {
     }
 
-    public Student(String name, String email, String studentId) {
+    public User(String name, String email, String studentId) {
         this.name = name;
         this.email = email;
         this.studentId = studentId;
@@ -41,11 +40,11 @@ public class Student {
         return name;
     }
 
-    public String getStudentId() {
-        return studentId;
-    }
-
     public String getEmail() {
         return email;
+    }
+
+    public String getStudentId() {
+        return studentId;
     }
 }
