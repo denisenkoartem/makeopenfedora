@@ -1,0 +1,91 @@
+.courses-page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: clamp(1rem, 5vw, 4rem);
+  background: #0070af url('/courses-background.png') center / cover fixed;
+  color: #152d40;
+  font-family: system-ui, sans-serif;
+}
+
+.courses-brand, .courses-panel {
+  max-width: 1026px;
+  margin: 0 auto;
+}
+
+.courses-brand, .courses-heading, .course-actions, .course-preview {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.courses-brand {
+  margin-bottom: 2rem;
+  color: white;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.courses-brand img { width: 44px; height: 44px; object-fit: contain; }
+
+.courses-panel {
+  box-sizing: border-box;
+  min-height: 26rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  border: 5px solid white;
+  border-radius: 26px;
+  background: #f4f6f8;
+  box-shadow: 0 8px 24px #11304933;
+}
+
+.courses-heading { justify-content: space-between; flex-wrap: wrap; }
+.courses-heading h1, .courses-heading h2, .course-card h2 { margin: 0; overflow-wrap: anywhere; }
+.course-card h2 { font-size: 1.2rem; }
+.course-preview { margin: 1rem 0; flex-wrap: wrap; }
+.course-view-toggle { margin: 1rem 0; }
+
+.courses-page button, .courses-page input, .courses-page select {
+  font: inherit;
+  border: 1px solid #a5b7c5;
+  border-radius: 8px;
+  padding: .5rem .75rem;
+  background: white;
+  color: inherit;
+}
+
+.courses-page button { cursor: pointer; }
+.courses-page button:disabled { opacity: .65; cursor: default; }
+.courses-page .course-primary { background: #00699f; border-color: #00699f; color: white; }
+.courses-page .course-plus { font-size: 1.6rem; line-height: 1; }
+
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 1rem;
+}
+
+.course-card, .course-dialog {
+  border: 1px solid #d5e0e8;
+  border-radius: 14px;
+  padding: 1.25rem;
+  background: white;
+}
+
+.course-card p { overflow-wrap: anywhere; }
+.course-dialog { width: min(24rem, calc(100% - 4rem)); color: inherit; }
+.course-dialog::backdrop { background: #0b243888; }
+.course-dialog form, .course-dialog label { display: grid; gap: .5rem; }
+.course-dialog form { gap: 1rem; }
+.course-dialog .course-actions { justify-content: flex-end; }
+.courses-page [role="alert"] { color: #9c2424; }
+
+.course-card-actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.course-dialog.course-roster-view { width: min(42rem, calc(100% - 4rem)); }
+.course-roster-help { margin: 0; }
+.course-roster-table { overflow-x: auto; }
+.course-roster-table table { border-collapse: collapse; width: 100%; text-align: left; }
+.course-roster-table th, .course-roster-table td { padding: .6rem; border-bottom: 1px solid #d5e0e8; }

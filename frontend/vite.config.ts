@@ -3,5 +3,9 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  // we need to add a proxy so /api calls go to the spring boot backend 
+  server: {
+    proxy: {
+      '/api': process.env.COURSES_API_TARGET ?? 'http://localhost:8080',
+    },
+  },
 })

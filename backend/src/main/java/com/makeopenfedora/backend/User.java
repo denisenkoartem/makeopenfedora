@@ -8,9 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "students")
-public class Student {
-
+@Table(name = "users")
+public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -21,19 +20,16 @@ public class Student {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(length = 8, unique = true)
-    private String ubid;
+    @Column(name = "student_id", unique = true)
+    private String studentId;
 
-    protected Student() {
+    protected User() {
     }
 
-    public Student(String name, String email, String ubid) {
-        if (ubid == null || !ubid.matches("[0-9]{8}")) {
-            throw new IllegalArgumentException("UBID must contain exactly eight digits");
-        }
+    public User(String name, String email, String studentId) {
         this.name = name;
         this.email = email;
-        this.ubid = ubid;
+        this.studentId = studentId;
     }
 
     public Long getId() {
@@ -44,11 +40,11 @@ public class Student {
         return name;
     }
 
-    public String getUbid() {
-        return ubid;
-    }
-
     public String getEmail() {
         return email;
+    }
+
+    public String getStudentId() {
+        return studentId;
     }
 }

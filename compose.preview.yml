@@ -1,0 +1,10 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+      target: build
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--strictPort"]
+    environment:
+      COURSES_API_TARGET: http://backend:8080
+    ports: !override
+      - "127.0.0.1:5173:5173"
