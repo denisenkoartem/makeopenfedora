@@ -92,6 +92,20 @@ development preview. Select Instructor or Student. The sample student class
 code is `INTRO101`, and you can also join courses created in the instructor
 preview. Preview actions affect browser memory only.
 
+### Run the Courses preview in Docker
+
+From the repository root, run this command with Docker Desktop or Docker Compose
+2.24.4 or later.
+
+```powershell
+docker compose -f docker-compose.yml -f compose.preview.yml up -d --build
+```
+
+Open http://localhost:5173/?preview=1. Download the sample roster CSV from the
+page, then use **Upload Roster** and **View Roster** on **Sample Course**.
+This development mode keeps preview uploads in browser memory. The regular
+Docker build serves the authenticated Courses page on the same port.
+
 ### Build and test
 
 From the repository root, build and start the application with Docker Compose.
@@ -123,7 +137,7 @@ the repository root, or run `npm ci` and `npm run build` in `frontend`.
 
 On an active course's instructor card, choose **Upload Roster**. CSV files must
 use UTF-8 and contain `name` and `email` headers. The `student_id` column is optional.
-Try [sample-roster.csv](frontend/sample-roster.csv) on the Sample Course in the
+Try [sample-roster.csv](frontend/public/sample-roster.csv) on the Sample Course in the
 [Vite development preview](http://localhost:5173/?preview=1).
 
 The import checks the entire file before saving. It uses normalized email and
