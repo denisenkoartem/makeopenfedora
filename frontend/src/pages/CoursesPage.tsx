@@ -26,7 +26,6 @@ function CoursesPage() {
   return (
     <div>
       <h1>Courses</h1>
-
       {/* TODO: form - input for course name + Create button */}
 
       {/* TODO: list of courses, each with a Delete button */}

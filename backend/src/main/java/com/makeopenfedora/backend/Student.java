@@ -21,19 +21,16 @@ public class Student {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(length = 8, unique = true)
-    private String ubid;
+    @Column(name = "student_id", nullable = true, unique = true)
+    private String studentId;
 
     protected Student() {
     }
 
-    public Student(String name, String email, String ubid) {
-        if (ubid == null || !ubid.matches("[0-9]{8}")) {
-            throw new IllegalArgumentException("UBID must contain exactly eight digits");
-        }
+    public Student(String name, String email, String studentId) {
         this.name = name;
         this.email = email;
-        this.ubid = ubid;
+        this.studentId = studentId;
     }
 
     public Long getId() {
@@ -44,8 +41,8 @@ public class Student {
         return name;
     }
 
-    public String getUbid() {
-        return ubid;
+    public String getStudentId() {
+        return studentId;
     }
 
     public String getEmail() {

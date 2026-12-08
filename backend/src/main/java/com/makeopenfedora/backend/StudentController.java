@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +14,8 @@ import java.util.regex.Pattern;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -36,7 +37,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/students")
 public class StudentController {
 
-    private static final Set<String> ROSTER_HEADERS = Set.of("name", "email", "ubid");
+    private static final String STUDENT_ID_HEADER = "student_id";
+    private static final Set<String> REQUIRED_HEADERS = Set.of("name", "email");
+    private static final Set<String> ALLOWED_HEADERS = Set.of("name", "email", STUDENT_ID_HEADER);
     private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+");
     private static final CSVFormat ROSTER_FORMAT = CSVFormat.RFC4180.builder()
             .setHeader()
@@ -86,18 +89,21 @@ public class StudentController {
                 List<String> headers = parser.getHeaderNames().stream()
                         .map(header -> header.toLowerCase(Locale.ROOT))
                         .toList();
-                if (headers.size() != ROSTER_HEADERS.size() || !ROSTER_HEADERS.containsAll(headers)
-                        || headers.stream().distinct().count() != ROSTER_HEADERS.size()) {
-                    throw badRequest("CSV must contain the name, email, and ubid headers exactly once");
+                if (!headers.containsAll(REQUIRED_HEADERS) || !ALLOWED_HEADERS.containsAll(headers)
+                        || headers.stream().distinct().count() != headers.size()) {
+                    throw badRequest("CSV must have name and email headers, an optional student_id header, "
+                            + "and no other headers, each at most once");
                 }
+                boolean hasStudentId = headers.contains(STUDENT_ID_HEADER);
 
                 List<Student> roster = new ArrayList<>();
                 for (CSVRecord row : parser.getRecords()) {
                     String context = "CSV record " + row.getRecordNumber() + ": ";
                     if (!row.isConsistent()) {
-                        throw badRequest(context + "expected three fields");
+                        throw badRequest(context + "expected " + headers.size() + " fields");
                     }
-                    StudentInput input = new StudentInput(row.get("name"), row.get("email"), row.get("ubid"));
+                    String studentId = hasStudentId ? row.get(STUDENT_ID_HEADER) : null;
+                    StudentInput input = new StudentInput(row.get("name"), row.get("email"), studentId);
                     roster.add(toStudent(input, context));
                 }
                 if (roster.isEmpty()) {
@@ -106,14 +112,16 @@ public class StudentController {
                 return roster;
             }
         } catch (IOException | UncheckedIOException | IllegalArgumentException exception) {
-            throw badRequest("Upload a valid UTF-8 CSV file with name, email, and ubid headers");
+            throw badRequest("Upload a valid UTF-8 CSV file with name and email headers and an optional student_id header");
         }
     }
 
     private Student toStudent(StudentInput input, String context) {
         String name = input.name() == null ? "" : input.name().strip();
         String email = input.email() == null ? "" : input.email().strip().toLowerCase(Locale.ROOT);
-        String ubid = input.ubid() == null ? "" : input.ubid().strip();
+        String studentId = input.studentId() == null || input.studentId().isBlank()
+                ? null
+                : input.studentId().strip();
 
         if (name.isEmpty() || name.length() > 255 || name.indexOf(0) >= 0) {
             throw badRequest(context + "name must contain between 1 and 255 valid characters");
@@ -121,11 +129,10 @@ public class StudentController {
         if (email.length() > 255 || email.indexOf(0) >= 0 || !EMAIL.matcher(email).matches()) {
             throw badRequest(context + "email must be valid and at most 255 characters");
         }
-        try {
-            return new Student(name, email, ubid);
-        } catch (IllegalArgumentException exception) {
-            throw badRequest(context + exception.getMessage());
+        if (studentId != null && (studentId.length() > 255 || studentId.indexOf(0) >= 0)) {
+            throw badRequest(context + "student ID must be at most 255 valid characters");
         }
+        return new Student(name, email, studentId);
     }
 
     private ResponseStatusException badRequest(String message) {
@@ -139,21 +146,21 @@ public class StudentController {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> duplicateStudent(DataIntegrityViolationException exception) {
-        if (exception.getMostSpecificCause() instanceof SQLException sqlException
-                && "23505".equals(sqlException.getSQLState())) {
+        if (exception.getCause() instanceof ConstraintViolationException violation
+                && violation.getKind() == ConstraintKind.UNIQUE) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                    HttpStatus.CONFLICT, "A student email or UBID is duplicated");
+                    HttpStatus.CONFLICT, "A student email or student ID is duplicated");
             return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
         }
         throw exception;
     }
 
-    public record StudentInput(String name, String email, String ubid) {
+    public record StudentInput(String name, String email, String studentId) {
     }
 
-    public record StudentResponse(Long id, String name, String email, String ubid) {
+    public record StudentResponse(Long id, String name, String email, String studentId) {
         private static StudentResponse from(Student student) {
-            return new StudentResponse(student.getId(), student.getName(), student.getEmail(), student.getUbid());
+            return new StudentResponse(student.getId(), student.getName(), student.getEmail(), student.getStudentId());
         }
     }
 

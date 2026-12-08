@@ -1,25 +1,13 @@
-services:
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: courses
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: life
-    ports:
-      - "5433:5432"
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d courses"]
-      interval: 5s
-      retries: 10
+include:
+  - compose.db.yml
 
+services:
   backend:
     build: ./backend
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/courses
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: life
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "8080:8080"
     depends_on:
@@ -31,5 +19,3 @@ services:
       - "5173:80"
     depends_on:
       - backend
-volumes:
-  db-data:

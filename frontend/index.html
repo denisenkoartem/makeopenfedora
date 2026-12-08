@@ -1,13 +1,23 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>makeopenfedora</title>
-    <link rel="icon" type="image/png" href="/Logo.png?v=2" />
-  </head>
-  <body style="margin: 0">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>makeopenfedora</title>
+  <link rel="icon" type="image/png" href="/Logo.png?v=2" />
+</head>
+
+<body style="margin: 0">
+  <div id="root">hello</div>
+  <script type="module" src="/src/main.tsx"></script>
+  <script>
+    fetch('/api/students')
+    .then(res => res.json())
+    .then(parsed => {
+      console.log(parsed);
+    });
+  </script>
+</body>
+
 </html>
