@@ -21,15 +21,13 @@ Database | PostgreSQL             |
 ```
 makeopenfedora/
 ├── backend/                         # Java Spring Boot
-│   └── src/main/resources/db/       # Database migration files
-─ database/
 ├── frontend/                        # React + TypeScript
 ├── LICENSE
 └── README.md
 ```
 
 - **Backend:** written in Java with Spring Boot.
-- **Database:** SQL migration files are in `backend/src/main/resources/db/migration/`.
+- **Database:** Spring initializes the PostgreSQL tables from [schema.sql](backend/src/main/resources/schema.sql).
 
 ## Running locally
 
@@ -71,12 +69,7 @@ The Courses page uses PostgreSQL for course records and memberships. Class codes
 are case-insensitive and support letters, digits, hyphens, and underscores.
 Archiving keeps existing memberships and prevents new joins until the course is restored.
 
-At startup, Spring runs `db/migration/course-management.sql` before Hibernate
-validates the user mapping. The migration renames a legacy `students` or `student`
-table in place, preserving its records, primary keys, and ID sequence. It carries
-forward legacy `ubid` values and keeps the student API and CSV format. If multiple
-legacy user tables exist, startup stops so an operator can reconcile conflicting
-IDs before retrying.
+Spring runs `schema.sql` at startup. It creates any missing tables. The backend uses Spring Data JPA for database operations.
 
 ### Authentication and the development preview
 
@@ -115,15 +108,13 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Use a disposable PostgreSQL instance to run the backend suite with a seeded
-legacy student and isolated test identities.
+Run the backend suite against a disposable PostgreSQL instance. Spring runs `schema.sql` during test startup.
 
 ```powershell
 docker network create makeopenfedora-course-tests
 docker run -d --name makeopenfedora-course-test-db --network makeopenfedora-course-tests --tmpfs /var/lib/postgresql/data -e POSTGRES_DB=course_test -e POSTGRES_PASSWORD=course-test-only postgres:16
 docker build --target build -t makeopenfedora-course-test ./backend
 docker exec makeopenfedora-course-test-db pg_isready -h 127.0.0.1 -U postgres -d course_test
-docker exec makeopenfedora-course-test-db psql -U postgres -d course_test -v ON_ERROR_STOP=1 -c "CREATE TABLE students (id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, email VARCHAR(255) NOT NULL UNIQUE, ubid VARCHAR(8) UNIQUE); ALTER SEQUENCE students_id_seq RESTART WITH 41; INSERT INTO students (name,email,ubid) VALUES ('Legacy student','legacy@example.test','00123456');"
 docker run --rm --network makeopenfedora-course-tests -e RUN_COURSE_INTEGRATION_TESTS=true -e SPRING_DATASOURCE_URL=jdbc:postgresql://makeopenfedora-course-test-db:5432/course_test -e SPRING_DATASOURCE_USERNAME=postgres -e SPRING_DATASOURCE_PASSWORD=course-test-only makeopenfedora-course-test mvn -B test
 docker rm -f makeopenfedora-course-test-db
 docker network rm makeopenfedora-course-tests
