@@ -20,7 +20,7 @@ Database | PostgreSQL             |
 ## Project Structure
 
 ```
-keopenfedora/
+makeopenfedora/
 ├── backend/                         # Java Spring Boot
 │   └── src/main/resources/db/       # Database migration files
 ─ database/
@@ -32,18 +32,37 @@ keopenfedora/
 - **Backend:** written in Java with Spring Boot.
 - **Database:** SQL migration files are in `backend/src/main/resources/db/` (e.g. `V1__create_student_table.sql`).
 
+## Running locally
 
-//From Stack overflow
+Run everything (database, backend, and frontend) in containers using docker:
 
-To build a dockerfile, go:
+```
+docker compose up --build
+```
 
-docker build -t makeopenfedora-backend ./backend
 
-To run, go 
+Or, start each piece seperately which is easier for development
 
-docker start coursesdb
-docker run --rm -p 8080:8080 \
-  --add-host=host.docker.internal:host-gateway \
-  -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/courses \
-  makeopenfedora-backend
+Start just the database (Postgres on port 5432):
+
+```
+docker compose -f compose.db.yml up -d
+```
+
+Then run the backend against it:
+
+```
+cd backend
+mvn spring-boot:run
+```
+
+Then, in another terminal, run the frontend:
+
+```
+cd frontend
+npm install    # first time, and whenever package.json changes
+npm run dev
+```
+
+Open http://localhost:5173
 
