@@ -35,9 +35,12 @@ keopenfedora/
 
 //From Stack overflow
 
-To run a dockerfile, go:
+To build a dockerfile, go:
 
 docker build -t makeopenfedora-backend ./backend
+
+To run, go 
+
 docker start coursesdb
 docker run --rm -p 8080:8080 \
   --add-host=host.docker.internal:host-gateway \
